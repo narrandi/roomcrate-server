@@ -158,7 +158,9 @@ roomcrate admin --config <path> --json status
 | `GET /api/v1/files/{entry_id}` | `X-Room-Code` 或 `?code=` | 下载/预览文件 |
 | `GET /healthz` | 无 | 健康检查 |
 
-所有错误使用 `{"error":{"code":"...","message":"..."}}`。`401` 不使用：邀请码认证失败统一 `404 room_not_found`，管理 token 失败统一 `403 invalid_host_token`。文件 GET 的查询参数 `?code=` 仅对该路径生效，应用日志不记录查询串。
+发送文本或上传文件可附加 `X-Room-Avatar` 和 `X-Host-Token`。仅当前房间的有效管理凭证会让条目标记为房主发送，详情见 [API 契约](docs/api-contract.md)。
+
+所有错误使用 `{"error":{"code":"...","message":"..."}}`。`401` 不使用：邀请码认证失败统一 `404 room_not_found`，删除或关闭时管理 token 失败统一 `403 invalid_host_token`。文件 GET 的查询参数 `?code=` 仅对该路径生效，应用日志不记录查询串。
 
 ## 安全边界
 

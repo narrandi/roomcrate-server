@@ -18,7 +18,7 @@ use crate::auth::normalize_invite_code;
 use crate::context::AppContext;
 use crate::error::ApiError;
 use crate::http_util::{empty_response, json_response};
-use crate::model::{Entry, EntryContent};
+use crate::model::{Entry, EntryContent, SenderProfile};
 use crate::state::{AppState, UploadGuard};
 use crate::store::is_storage_full;
 use crate::validation::{
@@ -62,6 +62,17 @@ pub async fn snapshot(
     Ok(json_response(StatusCode::OK, &snapshot))
 }
 
+async fn sender_profile(state: &AppState, headers: &HeaderMap, room_id: &str) -> SenderProfile {
+    let avatar = header_value(headers, "x-room-avatar")
+        .and_then(|id| id.parse::<u8>().ok())
+        .filter(|id| *id < 6);
+    let is_host = state
+        .authenticate_host(header_value(headers, "x-host-token"))
+        .await
+        .is_ok_and(|id| id == room_id);
+    SenderProfile { avatar, is_host }
+}
+
 pub async fn send_text(
     State(ctx): State<AppContext>,
     headers: HeaderMap,
@@ -84,9 +95,10 @@ pub async fn send_text(
     })?;
     let label = normalize_label(request.sender_label.as_deref(), limits.max_label_chars)
         .map_err(label_error)?;
+    let profile = sender_profile(&ctx.state, &headers, &room_id).await;
     let entry = ctx
         .state
-        .create_text(&room_id, request.text, label, client.0)
+        .create_text(&room_id, request.text, profile, label, client.0)
         .await?;
     Ok(json_response(
         StatusCode::CREATED,
@@ -102,13 +114,21 @@ pub async fn upload_file(
 ) -> Result<Response, ApiError> {
     let code = header_value(&headers, "x-room-code");
     let room_id = ctx.state.authenticate_room(code, client.0).await?;
+    let profile = sender_profile(&ctx.state, &headers, &room_id).await;
     let boundary = multipart_boundary(&headers)?;
     let limits = ctx.state.limits();
     let permit = ctx.state.start_upload(&room_id, client.0).await?;
     let mut guard = UploadGuard::new(ctx.state.clone(), permit);
     let result = match tokio::time::timeout(
         UPLOAD_TOTAL_TIMEOUT,
-        process_multipart(ctx.state.as_ref(), &mut guard, boundary, body, &limits),
+        process_multipart(
+            ctx.state.as_ref(),
+            &mut guard,
+            boundary,
+            body,
+            &limits,
+            profile,
+        ),
     )
     .await
     {
@@ -133,6 +153,7 @@ async fn process_multipart(
     boundary: String,
     body: Body,
     limits: &crate::config::Limits,
+    profile: SenderProfile,
 ) -> Result<Entry, ApiError> {
     let upload_id = guard.upload_id().to_owned();
     let cancel = guard.cancel_token();
@@ -290,7 +311,7 @@ async fn process_multipart(
         }
     }
     let entry = state
-        .commit_upload(&upload_id, key, mime, previewable, label)
+        .commit_upload(&upload_id, key, mime, previewable, profile, label)
         .await?;
     guard.mark_committed();
     Ok(entry)

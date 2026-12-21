@@ -133,7 +133,7 @@ fn apply_preflight_cors(ctx: &AppContext, response: &mut Response, origin: &str)
     );
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("X-Room-Code, X-Host-Token, Content-Type"),
+        HeaderValue::from_static("X-Room-Code, X-Host-Token, X-Room-Avatar, Content-Type"),
     );
     headers.insert(
         header::ACCESS_CONTROL_MAX_AGE,

@@ -965,3 +965,40 @@ async fn shutdown_rejects_new_http_requests() {
     assert_eq!(response.status(), 503);
     assert!(response.headers().get("retry-after").is_some());
 }
+
+#[tokio::test]
+async fn message_roles_are_bound_to_the_authenticated_room() {
+    let server = start_server(Options::default()).await;
+    let (code, host) = create_room(&server).await;
+    let (_, foreign) = create_room(&server).await;
+    for (token, expected) in [(&host, true), (&foreign, false)] {
+        let response: Value = server
+            .client
+            .post(server.url("/api/v1/room/text"))
+            .header("X-Room-Code", &code)
+            .header("X-Host-Token", token)
+            .header("X-Room-Avatar", "3")
+            .json(&json!({"text": "test", "sender_label": "same", "is_host": true}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(response["entry"]["is_host"], expected);
+        assert_eq!(response["entry"]["avatar"], 3);
+    }
+    let snapshot: Value = server
+        .client
+        .get(server.url("/api/v1/room/entries"))
+        .header("X-Room-Code", &code)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(snapshot["entries"][0]["is_host"], true);
+    assert_eq!(snapshot["entries"][1]["is_host"], false);
+    assert!(!snapshot.to_string().contains(&host));
+}

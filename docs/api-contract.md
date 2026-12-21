@@ -10,7 +10,8 @@
 - 不使用 Cookie/Session；无账户；房间的唯一外部标识是邀请码，没有单独的公开 room id。
 - 认证请求头：
   - `X-Room-Code`：邀请码；用于读取快照、发文本、上传、下载文件。
-  - `X-Host-Token`：管理 token；仅用于删除条目、关闭房间。
+  - `X-Host-Token`：删除条目和关闭房间时必需。发文本和上传文件时可选，服务端仅在凭证属于本房间时将条目标记为房主发送。缺失、无效或跨房间的凭证按普通成员处理。
+  - `X-Room-Avatar` 为可选头像编号，0 至 5 依次代表猫、熊猫、狐狸、企鹅、鲸、仙人掌。未知或未设置时返回 null。
 - 文件 GET 额外接受查询参数 `?code=`（仅此路径）；其他端点上的 `code` 查询参数不参与认证。文件 GET 的请求头与查询参数同时存在且值不一致时返回 400。
 - `?code=` 不得被写入日志；服务端不记录查询串。
 - 请求中的 JSON/multipart 未知字段忽略，以便向前兼容；已知字段缺失、类型错误或重复出现（多个 `file`、多个 `sender_label` 等）返回 400。
@@ -25,6 +26,8 @@
 - 文本与文件条目的具体上限由服务端配置决定，默认值见后端设计。
 
 ## 2. 数据形状
+
+创建响应与快照的 room 对象均包含 `sender_profiles: true`。文字和文件条目新增 `avatar`（编号或 null）及 `is_host`（布尔值），记录发送时的头像及房主身份，刷新时保持不变。
 
 文本条目：
 
@@ -189,7 +192,7 @@
 - 默认关闭（白名单为空）；仅对 `/api/v1` 生效。
 - 配置项为完整 origin（`scheme://host[:port]`），精确匹配；不接受 `*`、通配符、路径或查询串。
 - 允许方法：`GET`、`POST`、`DELETE`、`OPTIONS`。
-- 允许请求头：`X-Room-Code`、`X-Host-Token`、`Content-Type`。
+- 允许请求头：`X-Room-Code`、`X-Host-Token`、`X-Room-Avatar`、`Content-Type`。
 - 暴露响应头：`Content-Disposition`、`Retry-After`。
 - 不发送 `Access-Control-Allow-Credentials`；预检缓存 600 秒。
 - 预检请求（`OPTIONS`）不要求认证；允许的来源返回 204 及相应 CORS 头，不允许的来源返回 204 但不带允许头。非预检请求只有来源在白名单中时才附加 CORS 响应头。

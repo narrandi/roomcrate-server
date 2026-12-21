@@ -17,8 +17,15 @@ pub enum EntryContent {
     File(FileMeta),
 }
 
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+pub struct SenderProfile {
+    pub avatar: Option<u8>,
+    pub is_host: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct Entry {
+    pub profile: SenderProfile,
     pub id: String,
     pub seq: u64,
     pub created_at: OffsetDateTime,
@@ -51,6 +58,7 @@ impl Entry {
             ),
         };
         EntryView {
+            profile: self.profile.clone(),
             id: self.id.clone(),
             seq: self.seq,
             kind,
@@ -65,6 +73,8 @@ impl Entry {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct EntryView {
+    #[serde(flatten)]
+    pub profile: SenderProfile,
     pub id: String,
     pub seq: u64,
     pub kind: &'static str,
@@ -90,6 +100,7 @@ pub struct FileView {
 pub struct RoomInfo {
     pub created_at: String,
     pub expires_at: String,
+    pub sender_profiles: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -104,12 +115,14 @@ pub struct CreateResponse {
     pub host_token: String,
     pub created_at: String,
     pub expires_at: String,
+    pub sender_profiles: bool,
 }
 
 pub fn make_room_info(created_at: OffsetDateTime, expires_at: OffsetDateTime) -> RoomInfo {
     RoomInfo {
         created_at: format_timestamp(created_at),
         expires_at: format_timestamp(expires_at),
+        sender_profiles: true,
     }
 }
 
@@ -124,6 +137,7 @@ pub fn make_create_response(
         host_token,
         created_at: format_timestamp(created_at),
         expires_at: format_timestamp(expires_at),
+        sender_profiles: true,
     }
 }
 
@@ -135,6 +149,7 @@ mod tests {
     #[test]
     fn text_entry_serializes_as_contract() {
         let entry = Entry {
+            profile: Default::default(),
             id: "e_test".to_owned(),
             seq: 1,
             created_at: datetime!(2026-12-18 03:05:00 UTC),
@@ -152,6 +167,7 @@ mod tests {
     #[test]
     fn file_entry_serializes_as_contract() {
         let entry = Entry {
+            profile: Default::default(),
             id: "e_file".to_owned(),
             seq: 2,
             created_at: datetime!(2026-12-18 03:06:00 UTC),

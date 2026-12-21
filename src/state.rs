@@ -21,7 +21,8 @@ use crate::clock::Clock;
 use crate::config::{Config, Limits, ROOM_TTL_SECS};
 use crate::error::ApiError;
 use crate::model::{
-    CreateResponse, Entry, EntryContent, FileMeta, Snapshot, make_create_response, make_room_info,
+    CreateResponse, Entry, EntryContent, FileMeta, SenderProfile, Snapshot, make_create_response,
+    make_room_info,
 };
 use crate::net::canonical_ip;
 use crate::rate_limit::{RateLimiter, retry_after_seconds};
@@ -513,6 +514,7 @@ impl AppState {
         &self,
         room_id: &str,
         text: String,
+        profile: SenderProfile,
         sender_label: Option<String>,
         source_ip: IpAddr,
     ) -> Result<Entry, ApiError> {
@@ -563,6 +565,7 @@ impl AppState {
                 let seq = room.next_seq;
                 room.next_seq += 1;
                 let entry = Entry {
+                    profile,
                     id: entry_id.clone(),
                     seq,
                     created_at: now_wall,
@@ -729,6 +732,7 @@ impl AppState {
         name: String,
         mime: String,
         previewable: bool,
+        profile: SenderProfile,
         sender_label: Option<String>,
     ) -> Result<Entry, ApiError> {
         let now_wall = self.clock.now_wall();
@@ -773,6 +777,7 @@ impl AppState {
                 let seq = room.next_seq;
                 room.next_seq += 1;
                 let entry = Entry {
+                    profile,
                     id: entry_id.clone(),
                     seq,
                     created_at: now_wall,
@@ -1298,7 +1303,7 @@ mod tests {
             .await
             .expect("auth");
         let first = state
-            .create_text(&room_id, "hello".to_owned(), None, ip())
+            .create_text(&room_id, "hello".to_owned(), Default::default(), None, ip())
             .await
             .expect("text");
         assert_eq!(first.seq, 1);
@@ -1326,6 +1331,7 @@ mod tests {
                 "a.txt".to_owned(),
                 "text/plain".to_owned(),
                 false,
+                Default::default(),
                 None,
             )
             .await
@@ -1372,6 +1378,7 @@ mod tests {
                 "a.txt".to_owned(),
                 "text/plain".to_owned(),
                 false,
+                Default::default(),
                 None,
             )
             .await
@@ -1416,7 +1423,7 @@ mod tests {
             .expect("auth");
         assert_eq!(
             state
-                .create_text(&room_id, "abc".to_owned(), None, ip())
+                .create_text(&room_id, "abc".to_owned(), Default::default(), None, ip())
                 .await
                 .unwrap_err()
                 .code(),
@@ -1507,7 +1514,7 @@ mod tests {
             .await
             .expect("auth");
         state
-            .create_text(&room_id, "hello".to_owned(), None, ip())
+            .create_text(&room_id, "hello".to_owned(), Default::default(), None, ip())
             .await
             .expect("text");
         state
@@ -1515,7 +1522,7 @@ mod tests {
             .expect("set limit");
         assert_eq!(
             state
-                .create_text(&room_id, "x".to_owned(), None, ip())
+                .create_text(&room_id, "x".to_owned(), Default::default(), None, ip())
                 .await
                 .unwrap_err()
                 .code(),
@@ -1528,7 +1535,7 @@ mod tests {
             .set_limit("max_room_storage_bytes", 1024)
             .expect("raise limit");
         state
-            .create_text(&room_id, "x".to_owned(), None, ip())
+            .create_text(&room_id, "x".to_owned(), Default::default(), None, ip())
             .await
             .expect("new write allowed");
     }
