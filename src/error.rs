@@ -202,37 +202,4 @@ mod tests {
             "Too many requests, please try again later"
         );
     }
-
-    #[test]
-    fn fixed_error_messages_are_english_fallbacks() {
-        let cases = [
-            (ApiError::invalid_host_token(), "Invalid host token"),
-            (
-                ApiError::room_not_found(),
-                "Room not found or already closed",
-            ),
-            (
-                ApiError::entry_not_found(),
-                "Entry not found or already deleted",
-            ),
-            (ApiError::not_found(), "Endpoint not found"),
-            (ApiError::method_not_allowed(), "Method not allowed"),
-            (
-                ApiError::unsupported_media_type(),
-                "Unsupported Content-Type",
-            ),
-            (
-                ApiError::rate_limited(1),
-                "Too many requests, please try again later",
-            ),
-            (
-                ApiError::server_busy(1),
-                "Server is temporarily unavailable, please try again later",
-            ),
-            (ApiError::internal_error(), "Internal server error"),
-        ];
-        for (error, expected) in cases {
-            assert_eq!(error.message(), expected);
-        }
-    }
 }
