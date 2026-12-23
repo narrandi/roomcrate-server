@@ -197,7 +197,7 @@ async fn handle_connection(
     };
     let response = match serde_json::from_slice::<AdminRequest>(&request) {
         Ok(request) => execute_admin_request(&state, request, peer_uid).await,
-        Err(_) => AdminResponse::failure("invalid_request", "无效的管理请求"),
+        Err(_) => AdminResponse::failure("invalid_request", "Invalid admin request"),
     };
     let mut line = serde_json::to_vec(&response)?;
     line.push(b'\n');
@@ -260,7 +260,7 @@ async fn execute_admin_request(
     uid: u32,
 ) -> AdminResponse {
     let Some(_request_guard) = state.try_enter_request() else {
-        return AdminResponse::failure("server_busy", "服务器正在关闭");
+        return AdminResponse::failure("server_busy", "Server is shutting down");
     };
     info!(uid, command = request_name(&request), "admin command");
     match request {
@@ -276,7 +276,7 @@ async fn execute_admin_request(
             if state.force_close_room(&room_id).await {
                 AdminResponse::success(serde_json::json!({ "room_id": room_id }))
             } else {
-                AdminResponse::failure("room_not_found", "房间不存在或已关闭")
+                AdminResponse::failure("room_not_found", "Room not found or already closed")
             }
         }
         AdminRequest::Cleanup => {
@@ -305,7 +305,7 @@ fn success_with<T: Serialize>(value: T) -> AdminResponse {
         Ok(data) => AdminResponse::success(data),
         Err(error) => {
             error!(%error, "failed to serialize admin response");
-            AdminResponse::failure("internal_error", "内部错误")
+            AdminResponse::failure("internal_error", "Internal error")
         }
     }
 }

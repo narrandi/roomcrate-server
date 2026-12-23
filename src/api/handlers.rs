@@ -73,14 +73,14 @@ pub async fn send_text(
     require_json(&headers)?;
     let bytes = tokio::time::timeout(BODY_READ_TIMEOUT, to_bytes(body, MAX_TEXT_BODY_BYTES))
         .await
-        .map_err(|_| ApiError::invalid_request("请求体读取超时"))?
-        .map_err(|_| ApiError::content_too_large("请求体过大"))?;
+        .map_err(|_| ApiError::invalid_request("Request body read timed out"))?
+        .map_err(|_| ApiError::content_too_large("Request body too large"))?;
     let request: TextRequest = serde_json::from_slice(&bytes)
-        .map_err(|_| ApiError::invalid_request("请求体不是有效的 JSON"))?;
+        .map_err(|_| ApiError::invalid_request("Request body is not valid JSON"))?;
     let limits = ctx.state.limits();
     validate_text(&request.text, limits.max_text_bytes).map_err(|error| match error {
-        TextError::Empty => ApiError::invalid_request("文本不能为空"),
-        TextError::TooLarge => ApiError::content_too_large("文本超过长度限制"),
+        TextError::Empty => ApiError::invalid_request("Text must not be empty"),
+        TextError::TooLarge => ApiError::content_too_large("Text exceeds the maximum length"),
     })?;
     let label = normalize_label(request.sender_label.as_deref(), limits.max_label_chars)
         .map_err(label_error)?;
@@ -113,7 +113,7 @@ pub async fn upload_file(
     .await
     {
         Ok(result) => result,
-        Err(_) => Err(ApiError::invalid_request("上传超时")),
+        Err(_) => Err(ApiError::invalid_request("Upload timed out")),
     };
     match result {
         Ok(entry) => Ok(json_response(
@@ -170,11 +170,11 @@ async fn process_multipart(
             Ok(Ok(Some(field))) => field,
             Ok(Ok(None)) => break,
             Ok(Err(error)) => return Err(multipart_error(error)),
-            Err(_) => return Err(ApiError::invalid_request("上传超时")),
+            Err(_) => return Err(ApiError::invalid_request("Upload timed out")),
         };
         field_count += 1;
         if field_count > MAX_MULTIPART_PARTS {
-            return Err(ApiError::content_too_large("multipart 字段过多"));
+            return Err(ApiError::content_too_large("Too many multipart fields"));
         }
         let name = field.name().map(str::to_owned);
         let filename = field.file_name().map(str::to_owned);
@@ -182,13 +182,17 @@ async fn process_multipart(
         match name.as_deref() {
             Some("file") => {
                 if file_seen {
-                    return Err(ApiError::invalid_request("只能上传一个 file 字段"));
+                    return Err(ApiError::invalid_request("Only one file field is allowed"));
                 }
                 let Some(raw_name) = filename else {
-                    return Err(ApiError::invalid_request("file 字段缺少文件名"));
+                    return Err(ApiError::invalid_request(
+                        "file field is missing a filename",
+                    ));
                 };
                 if raw_name.is_empty() {
-                    return Err(ApiError::invalid_request("file 字段缺少文件名"));
+                    return Err(ApiError::invalid_request(
+                        "file field is missing a filename",
+                    ));
                 }
                 let clean_name = sanitize_filename(&raw_name, limits.max_filename_chars)
                     .map_err(filename_error)?;
@@ -198,7 +202,7 @@ async fn process_multipart(
                     .await
                     .map_err(|error| {
                         if is_storage_full(&error) {
-                            ApiError::storage_exceeded("磁盘空间不足")
+                            ApiError::storage_exceeded("Insufficient disk space")
                         } else {
                             error!(%error, "failed to create upload temp file");
                             ApiError::internal_error()
@@ -210,7 +214,7 @@ async fn process_multipart(
                     let length = chunk.len() as u64;
                     total_bytes = total_bytes.saturating_add(length);
                     if total_bytes > max_total {
-                        return Err(ApiError::content_too_large("请求体过大"));
+                        return Err(ApiError::content_too_large("Request body too large"));
                     }
                     state.reserve_upload_bytes(&upload_id, length).await?;
                     if let Err(error) = file.write_all(&chunk).await {
@@ -227,20 +231,24 @@ async fn process_multipart(
             }
             Some("sender_label") => {
                 if filename.is_some() {
-                    return Err(ApiError::invalid_request("sender_label 必须是文本字段"));
+                    return Err(ApiError::invalid_request(
+                        "sender_label must be a text field",
+                    ));
                 }
                 if label_bytes.is_some() {
-                    return Err(ApiError::invalid_request("sender_label 字段重复"));
+                    return Err(ApiError::invalid_request("Duplicate sender_label field"));
                 }
                 let mut label = Vec::new();
                 while let Some(chunk) = next_chunk(&mut field, &cancel).await? {
                     let length = chunk.len() as u64;
                     total_bytes = total_bytes.saturating_add(length);
                     if total_bytes > max_total {
-                        return Err(ApiError::content_too_large("请求体过大"));
+                        return Err(ApiError::content_too_large("Request body too large"));
                     }
                     if label.len().saturating_add(chunk.len()) > MAX_LABEL_FIELD_BYTES {
-                        return Err(ApiError::content_too_large("sender_label 字段过大"));
+                        return Err(ApiError::content_too_large(
+                            "sender_label field is too large",
+                        ));
                     }
                     label.extend_from_slice(&chunk);
                 }
@@ -250,7 +258,7 @@ async fn process_multipart(
                 while let Some(chunk) = next_chunk(&mut field, &cancel).await? {
                     total_bytes = total_bytes.saturating_add(chunk.len() as u64);
                     if total_bytes > max_total {
-                        return Err(ApiError::content_too_large("请求体过大"));
+                        return Err(ApiError::content_too_large("Request body too large"));
                     }
                 }
             }
@@ -258,15 +266,15 @@ async fn process_multipart(
     }
 
     if !file_seen {
-        return Err(ApiError::invalid_request("缺少 file 字段"));
+        return Err(ApiError::invalid_request("Missing file field"));
     }
     let Some(key) = file_name else {
-        return Err(ApiError::invalid_request("缺少 file 字段"));
+        return Err(ApiError::invalid_request("Missing file field"));
     };
     let label = match label_bytes {
         Some(bytes) => {
             let value = String::from_utf8(bytes)
-                .map_err(|_| ApiError::invalid_request("sender_label 不是有效的 UTF-8"))?;
+                .map_err(|_| ApiError::invalid_request("sender_label is not valid UTF-8"))?;
             normalize_label(Some(&value), limits.max_label_chars).map_err(label_error)?
         }
         None => None,
@@ -282,7 +290,7 @@ async fn process_multipart(
             return Err(ApiError::room_not_found());
         }
         Err(error) if is_storage_full(&error) => {
-            return Err(ApiError::storage_exceeded("磁盘空间不足"));
+            return Err(ApiError::storage_exceeded("Insufficient disk space"));
         }
         Err(error) => {
             error!(%error, "failed to commit upload temp file");
@@ -307,7 +315,7 @@ async fn next_chunk(
             match result {
                 Ok(Ok(chunk)) => Ok(chunk),
                 Ok(Err(error)) => Err(multipart_error(error)),
-                Err(_) => Err(ApiError::invalid_request("上传超时")),
+                Err(_) => Err(ApiError::invalid_request("Upload timed out")),
             }
         }
     }
@@ -427,11 +435,15 @@ fn file_code(headers: &HeaderMap, raw_query: Option<&str>) -> Result<Option<Stri
                 normalize_invite_code(&query),
             ) {
                 (Some(left), Some(right)) if left == right => Ok(Some(header)),
-                (Some(_), Some(_)) => Err(ApiError::invalid_request("文件认证凭证不一致")),
+                (Some(_), Some(_)) => Err(ApiError::invalid_request(
+                    "File authentication credentials do not match",
+                )),
                 (None, None) if header.trim().eq_ignore_ascii_case(query.trim()) => {
                     Ok(Some(header))
                 }
-                _ => Err(ApiError::invalid_request("文件认证凭证不一致")),
+                _ => Err(ApiError::invalid_request(
+                    "File authentication credentials do not match",
+                )),
             }
         }
         (Some(header), None) => Ok(Some(header)),
@@ -448,22 +460,22 @@ fn parse_code_query(raw_query: Option<&str>) -> Result<Option<String>, ApiError>
         .filter_map(|(key, value)| (key == "code").then(|| value.into_owned()));
     let first = values.next();
     if values.next().is_some() {
-        return Err(ApiError::invalid_request("重复的 code 查询参数"));
+        return Err(ApiError::invalid_request("Duplicate code query parameter"));
     }
     Ok(first)
 }
 
 fn label_error(_error: LabelError) -> ApiError {
-    ApiError::invalid_request("展示标识不合法")
+    ApiError::invalid_request("Invalid sender_label")
 }
 
 fn filename_error(_error: FilenameError) -> ApiError {
-    ApiError::invalid_request("文件名过长")
+    ApiError::invalid_request("Filename is too long")
 }
 
 fn write_error(error: io::Error) -> ApiError {
     if is_storage_full(&error) {
-        ApiError::storage_exceeded("磁盘空间不足")
+        ApiError::storage_exceeded("Insufficient disk space")
     } else {
         error!(%error, "upload write failed");
         ApiError::internal_error()
@@ -473,8 +485,8 @@ fn write_error(error: io::Error) -> ApiError {
 fn multipart_error(error: multer::Error) -> ApiError {
     match error {
         multer::Error::StreamSizeExceeded { .. } | multer::Error::FieldSizeExceeded { .. } => {
-            ApiError::content_too_large("multipart 请求超过大小限制")
+            ApiError::content_too_large("Multipart request exceeds the size limit")
         }
-        _ => ApiError::invalid_request("multipart 格式错误"),
+        _ => ApiError::invalid_request("Malformed multipart request"),
     }
 }

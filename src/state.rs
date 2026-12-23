@@ -356,7 +356,7 @@ impl AppState {
             // unreferenced directory.
             if let Err(error) = self.store.create_room_dir(&room_id) {
                 if is_storage_full(&error) {
-                    break Err(ApiError::storage_exceeded("磁盘空间不足"));
+                    break Err(ApiError::storage_exceeded("Insufficient disk space"));
                 }
                 error!(%error, "failed to create room directory");
                 break Err(ApiError::internal_error());
@@ -542,7 +542,7 @@ impl AppState {
                 let slot_exhausted =
                     room_state.1.saturating_add(room_state.2) >= limits.max_entries_per_room;
                 if slot_exhausted {
-                    return Err(ApiError::storage_exceeded("房间条目数已达上限"));
+                    return Err(ApiError::storage_exceeded("Room entry limit reached"));
                 }
                 let room_after = room_state
                     .3
@@ -555,7 +555,9 @@ impl AppState {
                 if room_after > limits.max_room_storage_bytes
                     || global_after > limits.max_total_storage_bytes
                 {
-                    return Err(ApiError::storage_exceeded("房间或服务器存储空间不足"));
+                    return Err(ApiError::storage_exceeded(
+                        "Insufficient room or server storage",
+                    ));
                 }
                 let Some(room) = core.rooms.get_mut(room_id) else {
                     return Err(ApiError::room_not_found());
@@ -619,7 +621,7 @@ impl AppState {
                     return Err(ApiError::server_busy(CONCURRENCY_RETRY_AFTER_SECS));
                 }
                 if room_state.1.saturating_add(room_state.2) >= limits.max_entries_per_room {
-                    return Err(ApiError::storage_exceeded("房间条目数已达上限"));
+                    return Err(ApiError::storage_exceeded("Room entry limit reached"));
                 }
                 let Some(room) = core.rooms.get_mut(room_id) else {
                     return Err(ApiError::room_not_found());
@@ -690,7 +692,9 @@ impl AppState {
             } else {
                 let file_after = reserved_bytes.saturating_add(bytes);
                 if file_after > limits.max_file_size_bytes {
-                    return Err(ApiError::content_too_large("文件超过单文件大小限制"));
+                    return Err(ApiError::content_too_large(
+                        "File exceeds the maximum file size",
+                    ));
                 }
                 let room_after = room_state
                     .1
@@ -703,7 +707,9 @@ impl AppState {
                 if room_after > limits.max_room_storage_bytes
                     || global_after > limits.max_total_storage_bytes
                 {
-                    return Err(ApiError::storage_exceeded("房间或服务器存储空间不足"));
+                    return Err(ApiError::storage_exceeded(
+                        "Insufficient room or server storage",
+                    ));
                 }
                 let Some(upload) = core.uploads.get_mut(upload_id) else {
                     return Err(ApiError::room_not_found());

@@ -37,7 +37,7 @@ impl ApiError {
         Self::new(
             StatusCode::FORBIDDEN,
             "invalid_host_token",
-            "管理令牌无效",
+            "Invalid host token",
             None,
         )
     }
@@ -46,7 +46,7 @@ impl ApiError {
         Self::new(
             StatusCode::NOT_FOUND,
             "room_not_found",
-            "房间不存在或已关闭",
+            "Room not found or already closed",
             None,
         )
     }
@@ -55,20 +55,25 @@ impl ApiError {
         Self::new(
             StatusCode::NOT_FOUND,
             "entry_not_found",
-            "条目不存在或已删除",
+            "Entry not found or already deleted",
             None,
         )
     }
 
     pub fn not_found() -> Self {
-        Self::new(StatusCode::NOT_FOUND, "not_found", "接口不存在", None)
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "Endpoint not found",
+            None,
+        )
     }
 
     pub fn method_not_allowed() -> Self {
         Self::new(
             StatusCode::METHOD_NOT_ALLOWED,
             "method_not_allowed",
-            "请求方法不允许",
+            "Method not allowed",
             None,
         )
     }
@@ -86,7 +91,7 @@ impl ApiError {
         Self::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             "unsupported_media_type",
-            "不支持的 Content-Type",
+            "Unsupported Content-Type",
             None,
         )
     }
@@ -95,7 +100,7 @@ impl ApiError {
         Self::new(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
-            "请求过于频繁，请稍后重试",
+            "Too many requests, please try again later",
             Some(retry_after.max(1)),
         )
     }
@@ -104,7 +109,7 @@ impl ApiError {
         Self::new(
             StatusCode::SERVICE_UNAVAILABLE,
             "server_busy",
-            "服务器暂时无法处理请求，请稍后重试",
+            "Server is temporarily unavailable, please try again later",
             Some(retry_after.max(1)),
         )
     }
@@ -122,7 +127,7 @@ impl ApiError {
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_error",
-            "服务器内部错误",
+            "Internal server error",
             None,
         )
     }
@@ -153,7 +158,7 @@ impl IntoResponse for ApiError {
             }
         });
         let body = serde_json::to_vec(&payload).unwrap_or_else(|_| {
-            "{\"error\":{\"code\":\"internal_error\",\"message\":\"服务器内部错误\"}}"
+            "{\"error\":{\"code\":\"internal_error\",\"message\":\"Internal server error\"}}"
                 .as_bytes()
                 .to_vec()
         });
@@ -192,6 +197,42 @@ mod tests {
         let body = to_bytes(response.into_body(), 4096).await.expect("body");
         let value: serde_json::Value = serde_json::from_slice(&body).expect("json");
         assert_eq!(value["error"]["code"], "rate_limited");
-        assert!(value["error"]["message"].is_string());
+        assert_eq!(
+            value["error"]["message"],
+            "Too many requests, please try again later"
+        );
+    }
+
+    #[test]
+    fn fixed_error_messages_are_english_fallbacks() {
+        let cases = [
+            (ApiError::invalid_host_token(), "Invalid host token"),
+            (
+                ApiError::room_not_found(),
+                "Room not found or already closed",
+            ),
+            (
+                ApiError::entry_not_found(),
+                "Entry not found or already deleted",
+            ),
+            (ApiError::not_found(), "Endpoint not found"),
+            (ApiError::method_not_allowed(), "Method not allowed"),
+            (
+                ApiError::unsupported_media_type(),
+                "Unsupported Content-Type",
+            ),
+            (
+                ApiError::rate_limited(1),
+                "Too many requests, please try again later",
+            ),
+            (
+                ApiError::server_busy(1),
+                "Server is temporarily unavailable, please try again later",
+            ),
+            (ApiError::internal_error(), "Internal server error"),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error.message(), expected);
+        }
     }
 }

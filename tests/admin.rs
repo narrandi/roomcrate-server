@@ -246,7 +246,9 @@ async fn admin_socket_is_private_and_rejects_malformed_requests() {
     reader.read_line(&mut line).await.expect("read");
     let response: AdminResponse = serde_json::from_str(&line).expect("json");
     assert!(!response.ok);
-    assert_eq!(response.error.expect("error").code, "invalid_request");
+    let error = response.error.expect("error");
+    assert_eq!(error.code, "invalid_request");
+    assert_eq!(error.message, "Invalid admin request");
 }
 
 #[tokio::test]

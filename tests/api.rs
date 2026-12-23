@@ -16,6 +16,12 @@ async fn error_code(response: Response) -> (u16, String, Value) {
         .as_str()
         .expect("error code")
         .to_owned();
+    let message = value["error"]["message"].as_str().expect("error message");
+    assert!(!message.is_empty(), "error message must not be empty");
+    assert!(
+        message.is_ascii(),
+        "error message must be an English fallback: {message:?}"
+    );
     (status, code, value)
 }
 

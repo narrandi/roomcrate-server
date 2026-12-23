@@ -19,6 +19,7 @@ roomcrate admin --config /path/to/config.toml [--json] <command> [args]
 - `--config` 可省略，此时使用环境变量 `ROOMCRATE_CONFIG`；显式 `--config` 优先。
 - 管理命令和守护进程必须使用同一份配置，才能连接到同一个 `admin_socket`。
 - `--json` 放在子命令之前，输出原始 JSON 响应；其他情况输出便于阅读的文本。
+- 管理接口失败时返回 `{"ok":false,"error":{"code":"...","message":"..."}}`；`message` 为英文兜底文案，调用方应以 `code` 判断错误。
 - 可用 `roomcrate --help`、`roomcrate admin --help` 查看内置帮助。
 
 ## 命令

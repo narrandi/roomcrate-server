@@ -174,15 +174,15 @@ fn normalize_api_error(response: Response) -> Response {
     let allow = response.headers().get(header::ALLOW).cloned();
     let retry_after = response.headers().get(header::RETRY_AFTER).cloned();
     let error = match status {
-        StatusCode::BAD_REQUEST => ApiError::invalid_request("请求格式错误"),
+        StatusCode::BAD_REQUEST => ApiError::invalid_request("Malformed request"),
         StatusCode::NOT_FOUND => ApiError::not_found(),
         StatusCode::METHOD_NOT_ALLOWED => ApiError::method_not_allowed(),
-        StatusCode::PAYLOAD_TOO_LARGE => ApiError::content_too_large("请求体过大"),
+        StatusCode::PAYLOAD_TOO_LARGE => ApiError::content_too_large("Request body too large"),
         StatusCode::UNSUPPORTED_MEDIA_TYPE => ApiError::unsupported_media_type(),
         StatusCode::TOO_MANY_REQUESTS => ApiError::rate_limited(1),
         StatusCode::SERVICE_UNAVAILABLE => ApiError::server_busy(1),
-        StatusCode::INSUFFICIENT_STORAGE => ApiError::storage_exceeded("存储空间不足"),
-        _ if status.is_client_error() => ApiError::invalid_request("请求无效"),
+        StatusCode::INSUFFICIENT_STORAGE => ApiError::storage_exceeded("Insufficient storage"),
+        _ if status.is_client_error() => ApiError::invalid_request("Invalid request"),
         _ => ApiError::internal_error(),
     };
     let mut replacement = error.into_response();
