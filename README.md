@@ -117,7 +117,7 @@ docker build -t roomcrate:local .
 docker run --rm roomcrate:local --version
 ```
 
-发布镜像位于 [Docker Hub](https://hub.docker.com/r/slevdocker/roomcrate-server)（`slevdocker/roomcrate-server`）；版本标签形如 `0.1.1`，生产环境建议固定版本标签，不要依赖 `latest`。
+发布镜像位于 [Docker Hub](https://hub.docker.com/r/slevdocker/roomcrate-server)（`slevdocker/roomcrate-server`）；版本标签形如 `x.x.x`，生产环境建议固定版本标签，不要依赖 `latest`。
 
 运行要求：
 
@@ -239,7 +239,7 @@ CI 与发布：
 
 ## 项目状态
 
-核心服务、测试和 CI 已实现；当前为 `0.1.1`。重启清空房间、无长期存储以及服务自身不终止 HTTPS 是设计边界而非缺陷。
+核心服务、测试和 CI 已实现。重启清空房间、无长期存储以及服务自身不终止 HTTPS 是设计边界而非缺陷。
 
 ## 许可证
 

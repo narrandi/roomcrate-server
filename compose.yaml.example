@@ -6,7 +6,7 @@
 # should not be reachable on every host interface.
 services:
   roomcrate:
-    image: slevdocker/roomcrate-server:0.1.1
+    image: slevdocker/roomcrate-server:x.x.x
     container_name: roomcrate
     restart: unless-stopped
     ports:
